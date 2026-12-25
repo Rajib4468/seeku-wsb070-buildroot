@@ -4,6 +4,9 @@ BR2_arm926t=y
 BR2_ARM_EABI=y
 BR2_ARM_SOFT_FLOAT=y
 
+# Buildroot ccache for fast rebuilds
+BR2_CCACHE=y
+
 # Toolchain
 BR2_TOOLCHAIN_BUILDROOT_MUSL=y
 BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_5_11=y
@@ -15,10 +18,10 @@ BR2_TARGET_GENERIC_ROOT_PASSWD="seeku"
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SEEKU_WSB070_PATH)/board/seeku/wsb070/rootfs-overlay"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_SEEKU_WSB070_PATH)/board/seeku/wsb070/post-image.sh"
 
-# Linux v5.11-nano-4 (suniv DRM /dev/fb0, USB OTG, PWM, TPADC)
+# Linux nano-5.11 (suniv DRM /dev/fb0, USB OTG, PWM, TPADC)
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
-BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/unframework/linux/archive/v5.11-nano-4/v5.11-nano-4.tar.gz"
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/unframework/linux/archive/09a4dd825c5e7d4104a4f0203d067c51a8c12d49.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_SEEKU_WSB070_PATH)/board/seeku/wsb070/linux_defconfig"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SEEKU_WSB070_PATH)/board/seeku/wsb070/linux-fragment.config"

@@ -24,6 +24,16 @@ jobs:
           wget -q https://buildroot.org/downloads/buildroot-2024.02.9.tar.xz
           tar -xf buildroot-2024.02.9.tar.xz
 
+      - name: Cache Buildroot downloads and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            buildroot-2024.02.9/dl
+            ~/.buildroot-ccache
+          key: buildroot-wsb070-${{ hashFiles('br2-external/configs/seeku_wsb070_defconfig', 'br2-external/board/seeku/wsb070/*') }}
+          restore-keys: |
+            buildroot-wsb070-
+
       - name: Configure and build seeku_wsb070_defconfig
         run: |
           chmod +x br2-external/board/seeku/wsb070/post-image.sh
