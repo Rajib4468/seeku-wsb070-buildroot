@@ -25,6 +25,7 @@ jobs:
           tar -xf buildroot-2024.02.9.tar.xz
 
       - name: Cache Buildroot downloads and ccache
+        if: always()
         uses: actions/cache@v4
         with:
           path: |
