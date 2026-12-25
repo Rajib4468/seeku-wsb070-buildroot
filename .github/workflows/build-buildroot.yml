@@ -5,9 +5,20 @@ on:
   push:
     branches: [ main, master ]
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  BR_VER: "2024.02.9"
+  KERNEL_URL: "https://github.com/unframework/linux/archive/09a4dd825c5e7d4104a4f0203d067c51a8c12d49.tar.gz"
+  KERNEL_FILE: "09a4dd825c5e7d4104a4f0203d067c51a8c12d49.tar.gz"
+  CACHE_VER: "v1"
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,35 +28,100 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential bc bison cpio file flex git libncurses-dev \
-            libssl-dev python3 python3-setuptools rsync swig unzip wget
+            libssl-dev python3 python3-setuptools rsync swig unzip wget curl
 
-      - name: Download Buildroot 2024.02.9 LTS
+      - name: Download Buildroot (with retries)
         run: |
-          wget -q https://buildroot.org/downloads/buildroot-2024.02.9.tar.xz
-          tar -xf buildroot-2024.02.9.tar.xz
+          curl -fL --retry 8 --retry-delay 5 --retry-all-errors \
+            -o buildroot.tar.xz "https://buildroot.org/downloads/buildroot-${BR_VER}.tar.xz"
+          tar -xf buildroot.tar.xz
 
-      - name: Cache Buildroot downloads and ccache
-        if: always()
-        uses: actions/cache@v4
+      # Restores toolchain/output/dl/ccache from the most recent run (even a failed one).
+      - name: Restore build cache
+        uses: actions/cache/restore@v4
         with:
           path: |
-            buildroot-2024.02.9/dl
+            output
+            buildroot-${{ env.BR_VER }}/dl
             ~/.buildroot-ccache
-          key: buildroot-wsb070-${{ hashFiles('br2-external/configs/seeku_wsb070_defconfig', 'br2-external/board/seeku/wsb070/*') }}
+          key: br-wsb070-${{ env.CACHE_VER }}-${{ github.run_id }}
           restore-keys: |
-            buildroot-wsb070-
+            br-wsb070-${{ env.CACHE_VER }}-
 
-      - name: Configure and build seeku_wsb070_defconfig
+      # The kernel tarball is needed twice (kernel + toolchain headers). Download it ONCE
+      # with retries and place it where Buildroot looks first, so a flaky fetch can't fail the build.
+      - name: Pre-seed kernel tarball
+        run: |
+          DL="buildroot-${BR_VER}/dl"
+          if ! gzip -t "$DL/linux/${KERNEL_FILE}" 2>/dev/null; then
+            curl -fL --retry 10 --retry-delay 10 --retry-all-errors -o "/tmp/${KERNEL_FILE}" "${KERNEL_URL}"
+            gzip -t "/tmp/${KERNEL_FILE}"
+            mkdir -p "$DL/linux"
+            cp "/tmp/${KERNEL_FILE}" "$DL/linux/${KERNEL_FILE}"
+          fi
+          for d in linux-headers linux-headers-custom; do
+            mkdir -p "$DL/$d"
+            cp -n "$DL/linux/${KERNEL_FILE}" "$DL/$d/${KERNEL_FILE}"
+          done
+          ls -lh "$DL"/linux*/ | head -20
+
+      - name: Configure
         run: |
           chmod +x br2-external/board/seeku/wsb070/post-image.sh
           chmod +x br2-external/board/seeku/wsb070/rootfs-overlay/etc/init.d/S99hmi
-          make -C buildroot-2024.02.9 O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" seeku_wsb070_defconfig
-          make -C output -j"$(nproc)"
+          make -C "buildroot-${BR_VER}" O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" seeku_wsb070_defconfig
+
+      # Fail fast (in ~2 minutes) if ANY source cannot be downloaded.
+      - name: Fetch all sources (3 attempts)
+        run: |
+          for i in 1 2 3; do
+            make -C output source && exit 0
+            echo "source fetch attempt $i failed, retrying in 20s"; sleep 20
+          done
+          exit 1
+
+      # Reuse the cached toolchain, but always rebuild kernel/U-Boot/rootfs from the current config.
+      - name: Force fresh kernel, U-Boot and rootfs
+        run: |
+          make -C output linux-dirclean uboot-dirclean
+          rm -rf output/target output/images/*
+          find output/build -maxdepth 2 -name ".stamp_target_installed" -delete
+
+      - name: Build
+        run: |
+          set -o pipefail
+          make -C output -j"$(nproc)" 2>&1 | tee build.log
+
+      - name: Show errors from build log
+        if: failure()
+        run: |
+          grep -nE "error:|Error [0-9]|No rule to make|404|undefined reference" build.log | tail -n 40 || true
+          echo "----- last 60 lines -----"
+          tail -n 60 build.log
+
+      # Saved even when the build fails, so a finished toolchain is never rebuilt.
+      - name: Save build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            output
+            buildroot-${{ env.BR_VER }}/dl
+            ~/.buildroot-ccache
+          key: br-wsb070-${{ env.CACHE_VER }}-${{ github.run_id }}
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Upload SD card image & bootloader artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: seeku-wsb070-buildroot-6.1
+          name: seeku-wsb070-sdcard
           path: |
             output/images/sdcard.img
             output/images/u-boot-sunxi-with-spl.bin
