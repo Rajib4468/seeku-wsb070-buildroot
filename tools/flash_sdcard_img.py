@@ -82,8 +82,11 @@ def main():
         if not kernel32.ReadFile(h_disk, read_buf, 16384, ctypes.byref(read_bytes), None):
             raise ctypes.WinError(ctypes.get_last_error())
         with img_path.open("rb") as f:
-            expected = f.read(16384)
-        if read_buf.raw != expected:
+            expected = bytearray(f.read(16384))
+        actual = bytearray(read_buf.raw)
+        # Windows may write a 4-byte NT disk signature at MBR bytes 440..443
+        actual[440:444] = expected[440:444]
+        if actual != expected:
             raise RuntimeError("Read-back verification mismatch in first 16 KiB!")
         if read_buf.raw[0x1FE:0x200] != b"\x55\xAA":
             raise RuntimeError("Missing MBR 0x55AA signature!")

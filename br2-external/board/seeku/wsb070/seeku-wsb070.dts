@@ -5,11 +5,35 @@
 / {
 	model = "Seeku WSB070-16M (Allwinner F103s)";
 	compatible = "seeku,wsb070", "licheepi,licheepi-nano", "allwinner,suniv-f1c100s";
+
+	aliases {
+		serial0 = &uart0;
+		serial2 = &uart2;
+		spi0 = &spi0;
+	};
+
+	chosen {
+		stdout-path = "serial2:115200n8";
+	};
 };
 
 /* Disable GT911 I2C touch (it claims PE9/PE10; Seeku uses 4-wire resistive touch) */
 &i2c0 {
 	status = "disabled";
+};
+
+&pio {
+	uart2_pe_pins: uart2-pe-pins {
+		pins = "PE7", "PE8";
+		function = "uart2";
+	};
+};
+
+/* Enable UART2 (PE7/PE8) for GM3232E RS-232 on LCD-IOBOARD */
+&uart2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart2_pe_pins>;
+	status = "okay";
 };
 
 /* Force USB OTG into peripheral/gadget mode for RNDIS Ethernet over USB */
