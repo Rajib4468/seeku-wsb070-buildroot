@@ -71,6 +71,13 @@ jobs:
           chmod +x br2-external/board/seeku/wsb070/rootfs-overlay/etc/init.d/S99hmi
           make -C "buildroot-${BR_VER}" O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" seeku_wsb070_defconfig
 
+      # Guard: U-Boot cannot build with a non-default console index on suniv.
+      - name: Sanity check config
+        run: |
+          if grep -rq "CONS_INDEX" br2-external/ ; then echo "ERROR: CONS_INDEX override found in br2-external"; grep -rn "CONS_INDEX" br2-external/; exit 1; fi
+          if grep -q "UBOOT_CONFIG_FRAGMENT_FILES" output/.config ; then echo "ERROR: U-Boot config fragment is set"; exit 1; fi
+          echo "config sanity OK"
+
       # Fail fast (in ~2 minutes) if ANY source cannot be downloaded.
       - name: Fetch all sources (3 attempts)
         run: |
