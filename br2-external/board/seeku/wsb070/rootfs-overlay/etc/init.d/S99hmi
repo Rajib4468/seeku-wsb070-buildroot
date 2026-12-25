@@ -1,0 +1,18 @@
+#!/bin/sh
+# Mount FAT32 boot partition (/dev/mmcblk0p1) and launch custom Zig/LVGL app if present
+
+case "$1" in
+  start)
+    mkdir -p /boot
+    mount /dev/mmcblk0p1 /boot 2>/dev/null || true
+    if [ -f /boot/hmi_app ]; then
+      cp /boot/hmi_app /tmp/hmi_app
+      chmod +x /tmp/hmi_app
+      /tmp/hmi_app >/var/log/hmi_app.log 2>&1 &
+    fi
+    ;;
+  stop)
+    killall hmi_app 2>/dev/null || true
+    ;;
+esac
+

@@ -1,0 +1,43 @@
+name: Build Seeku WSB070 Buildroot 6.1 SD Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Buildroot host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bc bison cpio file flex git libncurses-dev \
+            libssl-dev python3 python3-setuptools rsync swig unzip wget
+
+      - name: Download Buildroot 2024.02.9 LTS
+        run: |
+          wget -q https://buildroot.org/downloads/buildroot-2024.02.9.tar.xz
+          tar -xf buildroot-2024.02.9.tar.xz
+
+      - name: Configure and build seeku_wsb070_defconfig
+        run: |
+          chmod +x br2-external/board/seeku/wsb070/post-image.sh
+          chmod +x br2-external/board/seeku/wsb070/rootfs-overlay/etc/init.d/S99hmi
+          make -C buildroot-2024.02.9 O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" seeku_wsb070_defconfig
+          make -C output -j"$(nproc)"
+
+      - name: Upload SD card image & bootloader artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: seeku-wsb070-buildroot-6.1
+          path: |
+            output/images/sdcard.img
+            output/images/u-boot-sunxi-with-spl.bin
+            output/images/zImage
+            output/images/suniv-f1c100s-licheepi-nano.dtb
+
