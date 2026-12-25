@@ -1,4 +1,4 @@
-name: Build Seeku WSB070 Buildroot 6.1 SD Image
+name: Build Seeku WSB070 Buildroot SD Image
 
 on:
   workflow_dispatch:
@@ -39,5 +39,4 @@ jobs:
             output/images/sdcard.img
             output/images/u-boot-sunxi-with-spl.bin
             output/images/zImage
-            output/images/suniv-f1c100s-licheepi-nano.dtb
-
+            output/images/seeku-wsb070.dtb

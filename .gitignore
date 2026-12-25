@@ -2,4 +2,10 @@
 *.elf
 *.bin
 *.sunxi
+*.zip
+tools/*.exe
 output/
+backup/
+
+
+
